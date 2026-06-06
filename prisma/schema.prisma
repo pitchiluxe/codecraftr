@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DesignSource {
+  figma
+  sketch
+  xd
+}
+
+enum Framework {
+  react
+  vue
+  svelte
+}
+
+enum JobStatus {
+  queued
+  extracting
+  generating
+  done
+  error
+}
+
+enum ComponentType {
+  frame
+  component
+  icon
+  text
+  image
+  group
+}
+
+enum PlanTier {
+  free
+  pro
+  team
+}
+
+// ── Auth (NextAuth) ──────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(uuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  password      String?
+  plan          PlanTier  @default(free)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  accounts    Account[]
+  sessions    Session[]
+  designFiles DesignFile[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ── Core domain ──────────────────────────────────────────────────────────────
+
+model DesignFile {
+  id          String       @id @default(uuid())
+  userId      String       @map("user_id")
+  filename    String
+  fileType    DesignSource @map("file_type")
+  content     Json?
+  storagePath String?      @map("storage_path")
+  jobStatus   JobStatus    @default(queued) @map("job_status")
+  uploadedAt  DateTime     @default(now()) @map("uploaded_at")
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  components Component[]
+  snippets   CodeSnippet[]
+  diffLogs   DiffLog[]
+
+  @@index([userId])
+  @@index([jobStatus])
+  @@map("design_files")
+}
+
+model Component {
+  id                 String        @id @default(uuid())
+  designFileId       String        @map("design_file_id")
+  name               String
+  type               ComponentType @default(frame)
+  props              Json          @default("{}")
+  styles             Json          @default("{}")
+  tailwindClasses    String[]      @default([]) @map("tailwind_classes")
+  accessibilityNotes String[]      @default([]) @map("accessibility_notes")
+  nestedComponentIds String[]      @default([]) @map("nested_component_ids")
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  designFile DesignFile  @relation(fields: [designFileId], references: [id], onDelete: Cascade)
+  snippets   CodeSnippet[]
+
+  @@index([designFileId])
+  @@map("components")
+}
+
+model CodeSnippet {
+  id           String    @id @default(uuid())
+  componentId  String    @map("component_id")
+  designFileId String    @map("design_file_id")
+  framework    Framework
+  code         String
+  versionHash  String    @map("version_hash")
+  generatedAt  DateTime  @default(now()) @map("generated_at")
+  metadata     Json      @default("{}")
+
+  component  Component  @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  designFile DesignFile @relation(fields: [designFileId], references: [id], onDelete: Cascade)
+
+  prevDiffs DiffLog[] @relation("PrevSnippet")
+  nextDiffs DiffLog[] @relation("NextSnippet")
+
+  @@index([designFileId])
+  @@index([componentId])
+  @@index([framework])
+  @@index([generatedAt(sort: Desc)])
+  @@map("code_snippets")
+}
+
+model DiffLog {
+  id            String    @id @default(uuid())
+  designFileId  String    @map("design_file_id")
+  framework     Framework
+  prevSnippetId String?   @map("prev_snippet_id")
+  nextSnippetId String    @map("next_snippet_id")
+  diff          Json      @default("[]")
+  authorId      String    @default("system") @map("author_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  designFile  DesignFile   @relation(fields: [designFileId], references: [id], onDelete: Cascade)
+  prevSnippet CodeSnippet? @relation("PrevSnippet", fields: [prevSnippetId], references: [id], onDelete: SetNull)
+  nextSnippet CodeSnippet  @relation("NextSnippet", fields: [nextSnippetId], references: [id], onDelete: Cascade)
+
+  @@index([designFileId])
+  @@index([framework])
+  @@index([createdAt(sort: Desc)])
+  @@map("diff_logs")
+}

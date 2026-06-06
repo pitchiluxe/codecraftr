@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 3.9%;
+    --foreground:  0  0% 98%;
+    --card:       240  10% 5%;
+    --border:     240  5% 16%;
+    --input:      240  5% 16%;
+    --primary:    262 80% 65%;
+    --ring:       262 80% 65%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-zinc-800;
+    box-sizing: border-box;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-zinc-950 text-zinc-100 font-sans antialiased;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track  { @apply bg-zinc-900; }
+  ::-webkit-scrollbar-thumb  { @apply bg-zinc-700 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-zinc-500; }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/5 backdrop-blur-sm border border-white/10;
+  }
+
+  .glow {
+    box-shadow: 0 0 20px theme('colors.violet.500' / 20%);
+  }
+
+  .code-block {
+    @apply font-mono text-sm bg-zinc-900 border border-zinc-800 rounded-lg overflow-x-auto;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in  { animation: fadeIn  0.4s ease-out; }
+  .animate-slide-up { animation: slideUp 0.4s ease-out; }
+}
+
+@keyframes fadeIn  { from { opacity: 0; }                  to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(1); }
+  50%       { opacity: 1;   transform: scale(1.4); }
+}
+
+/* One star drops every 10 s. Total cycle = 50 s (5 stars × 10 s gap).
+   Each star is active for the first ~2 s of its 50 s cycle, invisible the rest. */
+@keyframes dropStar {
+  0%   { transform: translateY(-140px) translateX(0);   opacity: 0; }
+  1%   { opacity: 1; }
+  4%   { transform: translateY(105vh)  translateX(30px); opacity: 0; }
+  100% { transform: translateY(-140px) translateX(0);   opacity: 0; }
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: white;
+  animation: twinkle var(--duration, 3s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.dropping-star {
+  position: absolute;
+  width: 2px;
+  border-radius: 999px;
+  /* head bright, tail fades down */
+  background: linear-gradient(180deg, #ffffff 0%, rgba(167,139,250,0.7) 40%, transparent 100%);
+  animation: dropStar 50s linear var(--drop-delay, 0s) infinite;
+  opacity: 0;
+}
